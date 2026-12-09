@@ -13,12 +13,55 @@ function scrollTable(table) {
   return node('div', table, 'table-wrap');
 }
 
+// Relay rows keep route `relay` (their cost is quarantined from pure-engine
+// estimates); the label shows whether the engines actually switched.
+export function routeLabel(run) {
+  if (!run) return '—';
+  if (run.route === 'relay') {
+    return run.relay?.switched ? 'relay · compat → native' : 'relay · compat';
+  }
+  return run.route ?? '—';
+}
+
+export function relayView(run) {
+  const relay = run.relay;
+  if (!relay) return null;
+  const segmentRows = relay.segments.map(segment => [
+    number(segment.index),
+    segment.route,
+    '[' + number(segment.offsetStart) + ', ' + number(segment.offsetEnd) + ')',
+    number(segment.points),
+    number(segment.blocks),
+    quantity(segment.value)
+  ]);
+  const gate = relay.gate ?? {};
+  return node('div', [
+    node('p', relay.switched
+      ? 'Relay switched at the block junction: the first range ran on the compatible engine and the ready native binding took the second range.'
+      : 'Relay stayed on the compatible engine for both ranges because native was not ready before the second range started.',
+      relay.switched ? 'result-caption' : 'notice'),
+    facts([
+      ['Relay outcome', relay.switched ? 'Engine switched (mixed record)' : 'No switch (compat throughout)'],
+      ['Decision', relay.reason ?? '—'],
+      ...(relay.boundary !== null && relay.boundary !== undefined ? [
+        ['Junction offset', number(relay.boundary)],
+        ['Junction sample', number(relay.junction?.sample)],
+        ['Gate probe', (gate.state ?? '—') + ' → ' + (gate.chosen ?? gate.route ?? '—')]
+      ] : [['Junction', 'No two-block split (single block window)']]),
+      ['Native preparation', relay.nativePreparation?.status ?? '—']
+    ]),
+    scrollTable(dataTable('Relay ranges (junction point counted once)',
+      ['Range', 'Engine', 'Window offsets', 'Points', 'Blocks', 'Carry value'], segmentRows)),
+    node('p', 'This mixed-engine trial is kept as evidence but is excluded from automatic cost estimates for pure native or pure compatible runs.', 'minor')
+  ]);
+}
+
 export function computeResult(run, select) {
   const breakdown = runBreakdown(run);
   return node('div', [
     node('p', [node('strong', quantity(run.value)), node('span', run.unit)], 'result-value'),
     facts([
-      ['Effective engine', run.route],
+      ['Effective engine', routeLabel(run)],
       ['Routing reason', run.decision],
       ['Points computed', number(run.points)],
       ['Blocks', number(run.blocks)],
@@ -28,6 +71,7 @@ export function computeResult(run, select) {
       ['Whole operation', millis(run.trace.ms)],
       ['History record', runButton(run, select)]
     ]),
+    ...(run.relay ? [relayView(run)] : []),
     ...(run.recovery ? [node('p', 'Recovered using the compatible engine after ' + run.recovery.error, 'notice')] : [])
   ]);
 }
@@ -96,12 +140,12 @@ export function worksheetResult(worksheet, select) {
     scrollTable(dataTable('Worksheet windows', ['Label', 'Window', 'Engine', 'Value', 'Record'], worksheet.rows.map(row => [
       row.label,
       '[' + number(row.start) + ', ' + number(row.end) + ')',
-      row.run?.route ?? row.mode,
+      row.run ? routeLabel(row.run) : row.mode,
       row.run ? quantity(row.run.value) + ' ' + row.run.unit : row.error,
       row.run ? runButton(row.run, select) : '—'
     ]))),
     scrollTable(dataTable('Result ranges by engine', ['Kernel', 'Engine', 'Points', 'Minimum', 'Maximum', 'p50', 'p90'], summary.groups.map(group => [
-      group.kernel, group.route, number(group.points),
+      group.kernel, group.route === 'relay' ? 'relay (mixed)' : group.route, number(group.points),
       quantity(group.min) + ' ' + group.unit, quantity(group.max) + ' ' + group.unit,
       millis(group.p50), millis(group.p90)
     ])))
@@ -117,7 +161,7 @@ export function experimentResult(experiment, select) {
       millis(quantile(group.firstBlocks, 0.5))
     ]))),
     scrollTable(dataTable('Execution order', ['Repetition', 'Requested', 'Actual', 'Initially ready', 'Elapsed', 'Record'], experiment.rows.map(row => [
-      number(row.repeat), row.mode, row.run?.route ?? row.error,
+      number(row.repeat), row.mode, row.run ? routeLabel(row.run) : row.error,
       row.run ? (row.run.wasReady ? 'Yes' : 'No') : '—',
       millis(row.run?.trace.ms),
       row.run ? runButton(row.run, select) : '—'
@@ -164,7 +208,7 @@ export function traceCard(run) {
     node('h3', run.trace.id + ' · ' + run.label),
     facts([
       ['Operation', run.trace.operation],
-      ['Selected engine', run.route ?? '—'],
+      ['Selected engine', routeLabel(run)],
       ['Outcome', run.trace.outcome],
       ['Elapsed', millis(run.trace.ms)],
       ['Async resources ready', millis(summary.readyMs)],
@@ -174,6 +218,7 @@ export function traceCard(run) {
       ['Transfer in window', byteCount(summary.resourceResults.transfers)]
     ]),
     ...(run.trace.error ? [node('p', run.trace.error, 'notice')] : []),
+    ...(run.relay ? [relayView(run)] : []),
     timingTable(run),
     resourceTable(run)
   ]);
@@ -202,7 +247,7 @@ export function runList(history, filter, selected, select) {
     const button = runButton(run, select);
     if (run.trace.id === selected) button.setAttribute('aria-current', 'true');
     return [
-      button, run.kernel, run.trace.operation, run.route ?? '—',
+      button, run.kernel, run.trace.operation, routeLabel(run),
       millis(run.trace.ms), run.trace.outcome
     ];
   }));

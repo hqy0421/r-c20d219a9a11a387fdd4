@@ -1,6 +1,7 @@
 import { engineAvailability } from '../catalog/capabilities.js';
+import { RELAY_REASON, RELAY_ROUTE } from './relay.js';
 
-export const MODES = ['auto', 'immediate', 'native', 'compat'];
+export const MODES = ['auto', 'immediate', 'native', 'compat', RELAY_ROUTE];
 
 export class RouteUnavailable extends Error {
   constructor(kernel, mode, reason) {
@@ -20,6 +21,15 @@ export function chooseRoute({ kernel, mode, points, caps, state, history }) {
   if (mode === 'native' || mode === 'compat') {
     if (!available[mode]) throw new RouteUnavailable(kernel.id, mode, 'artifact or capability unavailable');
     return choice(mode, 'explicit-engine', available);
+  }
+  if (mode === RELAY_ROUTE) {
+    // The first relay range always uses the compatible engine, so that path is
+    // mandatory. Native is opportunistic: when its artifact/capability is
+    // missing the trial runs both ranges on compat and records no switch.
+    if (!available.compat) {
+      throw new RouteUnavailable(kernel.id, mode, 'compatible path is required for the first relay range');
+    }
+    return choice(RELAY_ROUTE, RELAY_REASON, available);
   }
   if (!available.native) {
     if (available.compat) return choice('compat', 'native-unavailable', available);

@@ -37,6 +37,7 @@
               <select name="mode">
                 <option value="auto">Automatic</option>
                 <option value="immediate">Avoid compiler wait</option>
+                <option value="relay">Relay trial (compat first, native handoff)</option>
                 <option value="native">Native only</option>
                 <option value="compat">Compatible only</option>
               </select>
@@ -121,7 +122,7 @@
       </div>
       <form id="filters" class="fields evidence-fields">
         <label>Kernel<select name="kernel"><option value="">All</option></select></label>
-        <label>Engine<select name="route"><option value="">All</option><option>native</option><option>compat</option></select></label>
+        <label>Engine<select name="route"><option value="">All</option><option>native</option><option>compat</option><option value="relay">relay (mixed)</option></select></label>
         <label>Operation
           <select name="operation"><option value="">All</option><option>execute</option><option>prepare</option><option>compare</option></select>
         </label>

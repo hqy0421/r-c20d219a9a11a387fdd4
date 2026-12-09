@@ -44,8 +44,17 @@ export class RunHistory {
   }
 
   samples(kernel, route) {
+    // Relay trials carry the dedicated `relay` route and a `relay` descriptor;
+    // the route equality below already excludes them, and the descriptor guard
+    // keeps a genuinely mixed run from ever being counted as a pure-engine
+    // cost even if a future caller tags it with native or compat.
     return this.list({ kernel, route, operation: 'execute', outcome: 'ok' })
-      .filter(row => row.points > 0 && Number.isFinite(row.value));
+      .filter(row => row.points > 0 && Number.isFinite(row.value) && !row.relay);
+  }
+
+  relaySamples(kernel = null) {
+    return this.list({ operation: 'execute', outcome: 'ok' })
+      .filter(row => row.route === 'relay' && (!kernel || row.kernel === kernel));
   }
 
   estimate(kernel, route, ready, points) {

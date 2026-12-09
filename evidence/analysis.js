@@ -32,7 +32,11 @@ export function runBreakdown(run) {
     otherMs: Math.max(0, elapsed - covered),
     firstBlockMs: first ? first.at - trace.start : null,
     readyMs: ready ? ready.at - trace.start : null,
-    computeMs: trace.phases.find(phase => phase.stage === 'compute')?.ms ?? null,
+    // Relay trials record one compute phase per range; sum them rather than
+    // only reporting the first phase (single-engine runs have exactly one).
+    computeMs: trace.phases
+      .filter(phase => phase.stage === 'compute')
+      .reduce((sum, phase) => sum + phase.ms, 0),
     resourceResults
   };
 }

@@ -51,7 +51,8 @@ export function matchRuns(history, runId) {
         wasReady: candidate.wasReady,
         ms: candidate.trace.ms,
         value: candidate.value,
-        matches: numeric.matches
+        matches: numeric.matches,
+        switched: candidate.route === 'relay' ? candidate.relay?.switched === true : null
       });
     } else if (candidate.kernel === run.kernel && differences.length <= 2) {
       neighboring.push({

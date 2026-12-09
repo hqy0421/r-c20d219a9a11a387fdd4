@@ -10,7 +10,8 @@ const rationale = {
   'only-native-artifact': 'Only native artifact available',
   'measured-cost': 'Lower estimated whole-operation time',
   'short-window': 'Window is below the kernel crossover',
-  'large-window': 'Window reaches the kernel crossover'
+  'large-window': 'Window reaches the kernel crossover',
+  'relay-trial': 'Relay trial: compatible first range, native handoff when ready'
 };
 
 function cardTable(label, headings, rows) {
@@ -55,11 +56,15 @@ function channelsTable(reference) {
 }
 
 function peerTable(matches, select) {
+  const engineLabel = row => {
+    if (row.route !== 'relay') return row.route;
+    return row.switched ? 'relay · compat→native' : 'relay · compat';
+  };
   const table = cardTable('Other runs of the same calibrated window', ['Run', 'Engine', 'Initial binding', 'Time', 'Numeric agreement'], matches.comparable.slice(0, 10).map(run => {
     const button = node('button', run.id, 'quiet-button');
     button.type = 'button';
     button.addEventListener('click', () => select(run.id));
-    return [button, run.route, run.wasReady ? 'Ready' : 'Cold', millis(run.ms), run.matches ? 'Matches' : 'Differs'];
+    return [button, engineLabel(run), run.wasReady ? 'Ready' : 'Cold', millis(run.ms), run.matches ? 'Matches' : 'Differs'];
   }));
   if (matches.neighboring.length) {
     table.append(node('p', matches.neighboring.length + ' nearby runs have a different signal or calibration.', 'minor'));

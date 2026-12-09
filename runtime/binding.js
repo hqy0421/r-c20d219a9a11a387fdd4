@@ -32,17 +32,24 @@ export function bindCompat(kernel, fold, calibration) {
   };
 }
 
-export function computeWindow(binding, window, trace) {
+// Computes one contiguous half-open range [rangeStart, rangeEnd) of a window.
+// Offsets are relative to the window; the incoming carry is the accumulator
+// produced by the preceding range, so ranges can be handed between engines at
+// a block boundary without re-entering the junction sample.
+export function computeRange(binding, window, rangeStart, rangeEnd, carry, trace, route, options = {}) {
+  if (!Number.isSafeInteger(rangeStart) || !Number.isSafeInteger(rangeEnd) ||
+      rangeStart < 0 || rangeEnd <= rangeStart || rangeEnd > window.length) {
+    throw new RangeError('Invalid block range');
+  }
   const scratch = binding.scratch();
-  let carry = 0;
   let blocks = 0;
   let firstValue = null;
   let firstAt = null;
   let lastCount = 0;
   let inputMs = 0;
   let foldMs = 0;
-  for (let offset = 0; offset < window.length; offset += binding.tile) {
-    const count = Math.min(binding.tile, window.length - offset);
+  for (let offset = rangeStart; offset < rangeEnd; offset += binding.tile) {
+    const count = Math.min(binding.tile, rangeEnd - offset);
     const before = trace.clock.now();
     fillPairs(scratch, window, offset, count, binding.calibration);
     const filled = trace.clock.now();
@@ -51,7 +58,7 @@ export function computeWindow(binding, window, trace) {
     if (!Number.isFinite(carry)) throw new RangeError('Non-finite kernel result');
     if (blocks === 0) {
       firstValue = carry;
-      firstAt = trace.mark('first-block', binding.route);
+      if (options.markFirstBlock) firstAt = trace.mark('first-block', route);
     }
     inputMs += filled - before;
     foldMs += folded - filled;
@@ -66,6 +73,14 @@ export function computeWindow(binding, window, trace) {
     firstAt,
     inputMs,
     foldMs,
-    length: window.length
+    rangeStart,
+    rangeEnd,
+    length: rangeEnd - rangeStart
   };
+}
+
+export function computeWindow(binding, window, trace) {
+  return computeRange(binding, window, 0, window.length, 0, trace, binding.route, {
+    markFirstBlock: true
+  });
 }

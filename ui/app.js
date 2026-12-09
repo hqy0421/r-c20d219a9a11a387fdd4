@@ -7,7 +7,7 @@ import { CoverageView } from './timing-view.js';
 import { sweepView } from './sweep-view.js';
 import { forecastView, reviewView } from './review-view.js';
 import { signalTable, WaveView } from './wave-view.js';
-import { compareResult, computeResult, experimentResult, prepResult, resourceInventoryView, runList, traceCard, worksheetResult } from './results.js';
+import { compareResult, computeResult, experimentResult, prepResult, resourceInventoryView, routeLabel, runList, traceCard, worksheetResult } from './results.js';
 
 class DeskPage {
   constructor(workbench) {
@@ -73,7 +73,7 @@ class DeskPage {
         const run = await this.workbench.execute(input);
         this.selected = run.trace.id;
         byId('result').replaceChildren(computeResult(run, id => this.select(id)));
-        return 'Computed ' + run.label + ' using the ' + run.route + ' engine.';
+        return 'Computed ' + run.label + ' using ' + routeLabel(run) + '.';
       });
     });
     byId('compare').addEventListener('click', () => {
